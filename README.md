@@ -69,6 +69,12 @@ cd ~/<doména>/sub/todo
 ./bin/deploy.sh
 ```
 
+### Funkcie a API prehľad
+
+- **Zoznamy:** vytvorenie, premenovanie, zmena poradia (drag & drop aj tlačidlá `↑`/`↓`), zmazanie s vrátením („Späť“).
+- **Položky:** rýchle pridanie (`Enter`, klávesová skratka `n`), odškrtnutie s vrátením („Späť“), skrytie/zobrazenie sekcie *Hotové*, poznámka, termín (dnes/zajtra/včera podľa lokálneho dňa), presun medzi zoznamami, zmena poradia.
+- **Export:** tlačidlo **Export JSON** v bočnom paneli stiahne `GET /api/export` so všetkými zoznamami a položkami prihláseného používateľa.
+
 ### Správa používateľov a reset hesla
 
 Verejná registrácia neexistuje. Účty sa spravujú výlučne cez CLI (heslo sa zadáva interaktívne bez výpisu alebo cez `--password-stdin`, nikdy ako argument v príkazovom riadku):

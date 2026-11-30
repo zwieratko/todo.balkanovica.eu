@@ -81,6 +81,8 @@ pg_dump -Fc -f ~/todo-backups/todo-$(date -u +%Y%m%dT%H%M%SZ).dump service=todo-
 
 Odporúčaná rotácia: 14 denných + 8 týždenných záloh.
 
+Ako druhú zálohu používateľských dát možno kedykoľvek v aplikácii použiť tlačidlo **Export JSON** (`GET /api/export`), ktoré stiahne všetky aktívne zoznamy, položky aj obsah koša prihláseného používateľa.
+
 ## 4. Obnova zo zálohy (overený postup)
 
 Obnovu najprv vždy otestuj do novej/prázdnej lokálnej databázy:
