@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/src/bootstrap.php';
 
+use App\AuthController;
+use App\AuthService;
 use App\Config;
 use App\Db;
 use App\HealthController;
 use App\I18n;
 use App\Logger;
+use App\RateLimiter;
 use App\Request;
 use App\Response;
 use App\Router;
@@ -28,7 +31,14 @@ try {
 
     $router = new Router();
     $healthController = new HealthController($db);
+    $authService = new AuthService($db, $config, RateLimiter::fromConfig($db, $config), $logger);
+    $authController = new AuthController($authService);
+
     $router->add('GET', '/healthz', static fn (Request $req, array $params): Response => $healthController->check());
+    $router->add('POST', '/api/login', static fn (Request $req, array $params): Response => $authController->login($req));
+    $router->add('POST', '/api/logout', static fn (Request $req, array $params): Response => $authController->logout($req));
+    $router->add('POST', '/api/logout-all', static fn (Request $req, array $params): Response => $authController->logoutAll($req));
+    $router->add('GET', '/api/me', static fn (Request $req, array $params): Response => $authController->me($req));
 
     $response = $router->dispatch($request);
 } catch (\Throwable $e) {

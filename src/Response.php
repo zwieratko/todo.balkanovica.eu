@@ -11,16 +11,21 @@ final class Response
     /** @var array<string, string> */
     private array $headers;
 
+    /** @var list<string> */
+    private array $cookies;
+
     private string $body;
 
     /**
      * @param array<string, string> $headers
+     * @param list<string> $cookies
      */
-    public function __construct(int $status = 200, array $headers = [], string $body = '')
+    public function __construct(int $status = 200, array $headers = [], string $body = '', array $cookies = [])
     {
         $this->status = $status;
         $this->headers = $headers;
         $this->body = $body;
+        $this->cookies = $cookies;
     }
 
     /**
@@ -81,6 +86,21 @@ final class Response
         return $clone;
     }
 
+    public function withCookie(string $setCookieValue): self
+    {
+        $clone = clone $this;
+        $clone->cookies[] = $setCookieValue;
+        return $clone;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function cookies(): array
+    {
+        return $this->cookies;
+    }
+
     public function withSecurityHeaders(bool $hstsEnabled = false): self
     {
         $clone = clone $this;
@@ -138,6 +158,9 @@ final class Response
         http_response_code($this->status);
         foreach ($this->headers as $name => $value) {
             header($name . ': ' . $value, true);
+        }
+        foreach ($this->cookies as $cookie) {
+            header('Set-Cookie: ' . $cookie, false);
         }
 
         if (!$omitBody) {

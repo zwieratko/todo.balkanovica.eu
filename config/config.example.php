@@ -56,4 +56,17 @@ return [
         'max_task_title_length' => 300,
         'max_task_note_length' => 10000,
     ],
+
+    'security' => [
+        // Must remain true in production (HTTPS, __Host- cookie prefix).
+        // Set to false only for local HTTP development.
+        'secure_cookies' => true,
+        'session_ttl_days' => 60,
+        'session_refresh_interval_seconds' => 3600,
+        'min_password_length' => 12,
+        'rate_limit_window_seconds' => 900,
+        'rate_limit_max_username_attempts' => 5,
+        'rate_limit_max_ip_attempts' => 15,
+        'purge_retention_days' => 30,
+    ],
 ];

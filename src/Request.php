@@ -15,12 +15,17 @@ final class Request
     /** @var array<string, mixed> */
     private array $query;
 
+    /** @var array<string, string> */
+    private array $cookies;
+
     private string $rawBody;
     private bool $bodyTooLarge;
+    private string $remoteAddr;
 
     /**
      * @param array<string, string> $headers
      * @param array<string, mixed> $query
+     * @param array<string, string> $cookies
      */
     public function __construct(
         string $method,
@@ -28,7 +33,9 @@ final class Request
         array $headers = [],
         array $query = [],
         string $rawBody = '',
-        bool $bodyTooLarge = false
+        bool $bodyTooLarge = false,
+        array $cookies = [],
+        string $remoteAddr = '127.0.0.1'
     ) {
         $this->method = strtoupper($method);
         $this->path = self::normalizePath($path);
@@ -41,6 +48,8 @@ final class Request
         $this->query = $query;
         $this->rawBody = $rawBody;
         $this->bodyTooLarge = $bodyTooLarge;
+        $this->cookies = $cookies;
+        $this->remoteAddr = $remoteAddr !== '' ? $remoteAddr : '127.0.0.1';
     }
 
     public static function fromGlobals(int $maxBodyBytes = 65536): self
@@ -88,7 +97,16 @@ final class Request
             }
         }
 
-        return new self($method, $path, $headers, $_GET, $rawBody, $bodyTooLarge);
+        $cookies = [];
+        foreach ($_COOKIE as $name => $value) {
+            if (is_string($name) && is_string($value)) {
+                $cookies[$name] = $value;
+            }
+        }
+
+        $remoteAddr = is_string($_SERVER['REMOTE_ADDR'] ?? null) ? $_SERVER['REMOTE_ADDR'] : '127.0.0.1';
+
+        return new self($method, $path, $headers, $_GET, $rawBody, $bodyTooLarge, $cookies, $remoteAddr);
     }
 
     public static function normalizePath(string $path): string
@@ -131,6 +149,34 @@ final class Request
     public function isBodyTooLarge(): bool
     {
         return $this->bodyTooLarge;
+    }
+
+    public function cookie(string $name, ?string $default = null): ?string
+    {
+        return $this->cookies[$name] ?? $default;
+    }
+
+    public function remoteAddr(): string
+    {
+        return $this->remoteAddr;
+    }
+
+    public function host(): ?string
+    {
+        $host = $this->header('host');
+        return $host !== null && trim($host) !== '' ? strtolower(trim($host)) : null;
+    }
+
+    public function userAgent(): string
+    {
+        $ua = (string) ($this->header('user-agent') ?? '');
+        return mb_substr(trim($ua), 0, 512);
+    }
+
+    public function isJsonContentType(): bool
+    {
+        $contentType = strtolower((string) ($this->header('content-type') ?? ''));
+        return str_starts_with(trim($contentType), 'application/json');
     }
 
     /**

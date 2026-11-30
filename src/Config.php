@@ -106,4 +106,52 @@ final class Config
         $bytes = $this->get('limits.max_request_bytes', 65536);
         return is_int($bytes) && $bytes > 0 ? $bytes : 65536;
     }
+
+    public function secureCookies(): bool
+    {
+        return $this->get('security.secure_cookies', true) !== false;
+    }
+
+    public function sessionTtlSeconds(): int
+    {
+        $days = $this->get('security.session_ttl_days', 60);
+        $validDays = is_int($days) && $days > 0 ? $days : 60;
+        return $validDays * 86400;
+    }
+
+    public function sessionRefreshIntervalSeconds(): int
+    {
+        $seconds = $this->get('security.session_refresh_interval_seconds', 3600);
+        return is_int($seconds) && $seconds >= 0 ? $seconds : 3600;
+    }
+
+    public function minPasswordLength(): int
+    {
+        $len = $this->get('security.min_password_length', 12);
+        return is_int($len) && $len >= 12 ? $len : 12;
+    }
+
+    public function rateLimitWindowSeconds(): int
+    {
+        $seconds = $this->get('security.rate_limit_window_seconds', 900);
+        return is_int($seconds) && $seconds > 0 ? $seconds : 900;
+    }
+
+    public function rateLimitMaxUsernameAttempts(): int
+    {
+        $max = $this->get('security.rate_limit_max_username_attempts', 5);
+        return is_int($max) && $max > 0 ? $max : 5;
+    }
+
+    public function rateLimitMaxIpAttempts(): int
+    {
+        $max = $this->get('security.rate_limit_max_ip_attempts', 15);
+        return is_int($max) && $max > 0 ? $max : 15;
+    }
+
+    public function purgeRetentionDays(): int
+    {
+        $days = $this->get('security.purge_retention_days', 30);
+        return is_int($days) && $days > 0 ? $days : 30;
+    }
 }
