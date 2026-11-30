@@ -1,0 +1,35 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    ports:
+      - "8080:80"
+    volumes:
+      - .:/var/www/html
+    environment:
+      TODO_TEST_DB_HOST: db
+      TODO_TEST_DB_PORT: "5432"
+      TODO_TEST_DB_NAME: todo_dev
+      TODO_TEST_DB_USER: todo_dev
+      TODO_TEST_DB_PASSWORD: dev-only-not-secret
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: todo_dev
+      POSTGRES_USER: todo_dev
+      POSTGRES_PASSWORD: dev-only-not-secret
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U todo_dev -d todo_dev"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:
