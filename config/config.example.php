@@ -1,4 +1,8 @@
-<php>
+<?php
+
+echo "Ahoj svet!";
+
+return [
     'database' => [
         'host' => 'localhost',
         'dbname' => 'todo',
@@ -6,5 +10,3 @@
         'password' => ''
     ]
 ];
-
-echo "Ahoj svet!";
