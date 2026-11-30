@@ -19,7 +19,7 @@ try {
 $title = htmlspecialchars(I18n::t('app.title'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $description = htmlspecialchars(I18n::t('app.description'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $heading = htmlspecialchars(I18n::t('app.heading'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-$preparing = htmlspecialchars(I18n::t('app.preparing'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+$noscript = htmlspecialchars(I18n::t('app.noscript'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
 $html = <<<HTML
 <!doctype html>
@@ -32,10 +32,15 @@ $html = <<<HTML
     <link rel="stylesheet" href="/assets/css/app.css">
   </head>
   <body>
-    <main class="shell">
-      <h1>{$heading}</h1>
-      <p>{$preparing}</p>
+    <main id="app">
+      <noscript>
+        <section class="shell">
+          <h1>{$heading}</h1>
+          <p class="alert alert-error">{$noscript}</p>
+        </section>
+      </noscript>
     </main>
+    <script type="module" src="/assets/js/app.js"></script>
   </body>
 </html>
 HTML;

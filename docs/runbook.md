@@ -94,9 +94,27 @@ psql -d todo_restore_test -c "SELECT count(*) FROM users; SELECT count(*) FROM l
 
 Po overení v testovacej databáze možno rovnaký príkaz `pg_restore` použiť proti cieľovej databáze (s vhodným `service=`).
 
-## 5. Reset hesla a správa účtov
+## 5. Správa účtov, reset hesla a údržba (cron)
 
-CLI nástroje `bin/create-user.php` a `bin/reset-password.php` budú doplnené v Etape 1 spolu s autentifikáciou.
+Verejná registrácia nie je povolená. Účty sa vytvárajú a heslá sa menia cez SSH/CLI (minimálna dĺžka hesla je 12 znakov; heslo sa nikdy neuvádza ako parameter príkazového riadku):
+
+```bash
+cd ~/<doména>/sub/todo
+
+# Vytvorenie nového účtu
+/usr/bin/php8.6 bin/create-user.php user@example.org
+
+# Zmena hesla existujúceho účtu (automaticky zruší všetky aktívne sessions používateľa)
+/usr/bin/php8.6 bin/reset-password.php user@example.org
+```
+
+Pravidelná údržba databázy cez cron (odporúčané raz denne, napr. o 03:30):
+
+```bash
+/usr/bin/php8.6 ~/<doména>/sub/todo/bin/purge.php
+```
+
+Skript vymaže expirované `sessions`, staré záznamy v `login_attempts` a soft-deleted `lists`/`tasks` staršie ako 30 dní (`security.purge_retention_days`).
 
 ## 6. Logy a riešenie problémov
 

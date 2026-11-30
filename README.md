@@ -69,9 +69,20 @@ cd ~/<doména>/sub/todo
 ./bin/deploy.sh
 ```
 
-### Reset hesla
+### Správa používateľov a reset hesla
 
-Správa používateľov (`bin/create-user.php`, `bin/reset-password.php`) bude doplnená v Etape 1 (autentifikácia).
+Verejná registrácia neexistuje. Účty sa spravujú výlučne cez CLI (heslo sa zadáva interaktívne bez výpisu alebo cez `--password-stdin`, nikdy ako argument v príkazovom riadku):
+
+```bash
+# Vytvorenie používateľa (min. 12 znakov hesla)
+/usr/bin/php8.6 bin/create-user.php user@example.org
+
+# Reset hesla (zároveň odhlási všetky existujúce sessions používateľa)
+/usr/bin/php8.6 bin/reset-password.php user@example.org
+
+# Pravidelné čistenie (cron: expirované sessions, staré pokusy o prihlásenie a zmazané položky)
+/usr/bin/php8.6 bin/purge.php
+```
 
 ## Licencia
 
