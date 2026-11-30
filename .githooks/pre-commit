@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# 1. Block forbidden files from ever being staged in this public repository
+staged_files=$(git diff --cached --name-only --diff-filter=ACM)
+
+if [ -n "$staged_files" ]; then
+  while IFS= read -r file; do
+    case "$file" in
+      config/config.php|.env|.env.*|*.dump|*.bak|*.log|overenie*.php|check*.php|phpinfo*.php|public/*phpinfo*|public/overenie*.php|public/check*.php)
+        echo "CHYBA [pre-commit]: Zakázaný súbor v stage: $file" >&2
+        echo "Tento súbor nesmie byť v verejnom repozitári." >&2
+        exit 1
+        ;;
+      *.sql)
+        case "$file" in
+          migrations/*.sql) ;;
+          *)
+            echo "CHYBA [pre-commit]: SQL súbor mimo migrations/ v stage: $file" >&2
+            exit 1
+            ;;
+        esac
+        ;;
+    esac
+  done <<< "$staged_files"
+fi
+
+# 2. Run gitleaks if installed
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks protect --staged --redact --verbose
+else
+  echo "UPOZORNENIE [pre-commit]: 'gitleaks' nie je nainštalovaný (odporúčané: brew install gitleaks)." >&2
+  # Minimal fallback check for private keys in staged diff
+  if git diff --cached -U0 | grep -Eq '^\+.*-----BEGIN (RSA |EC |OPENSSH |PGP )?PRIVATE KEY-----'; then
+    echo "CHYBA [pre-commit]: V staged zmenách sa našiel súkromný kľúč!" >&2
+    exit 1
+  fi
+fi

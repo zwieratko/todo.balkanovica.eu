@@ -1,0 +1,35 @@
+# Application configuration and secrets
+config/config.php
+.env
+.env.*
+
+# Runtime files and logs
+var/*
+!var/.gitkeep
+!var/log/
+var/log/*
+!var/log/.gitkeep
+*.log
+
+# Database dumps and ad-hoc SQL (keep versioned migrations)
+*.sql
+!migrations/*.sql
+*.dump
+*.bak
+
+# Temporary diagnostic scripts (never commit)
+overenie*.php
+check*.php
+phpinfo*.php
+
+# Dependencies (not used by default)
+vendor/
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
