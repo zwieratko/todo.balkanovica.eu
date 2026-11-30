@@ -107,6 +107,36 @@ final class Config
         return is_int($bytes) && $bytes > 0 ? $bytes : 65536;
     }
 
+    public function maxListsPerUser(): int
+    {
+        $max = $this->get('limits.max_lists_per_user', 100);
+        return is_int($max) && $max > 0 ? $max : 100;
+    }
+
+    public function maxTasksPerUser(): int
+    {
+        $max = $this->get('limits.max_tasks_per_user', 5000);
+        return is_int($max) && $max > 0 ? $max : 5000;
+    }
+
+    public function maxListNameLength(): int
+    {
+        $max = $this->get('limits.max_list_name_length', 100);
+        return is_int($max) && $max > 0 ? $max : 100;
+    }
+
+    public function maxTaskTitleLength(): int
+    {
+        $max = $this->get('limits.max_task_title_length', 300);
+        return is_int($max) && $max > 0 ? $max : 300;
+    }
+
+    public function maxTaskNoteLength(): int
+    {
+        $max = $this->get('limits.max_task_note_length', 10000);
+        return is_int($max) && $max > 0 ? $max : 10000;
+    }
+
     public function secureCookies(): bool
     {
         return $this->get('security.secure_cookies', true) !== false;

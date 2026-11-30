@@ -365,4 +365,13 @@ final class AuthService
         );
         return $stmt->rowCount();
     }
+
+    public function attachRefreshedCookie(Response $response, AuthenticatedSession $session): Response
+    {
+        if ($session->refreshed) {
+            return $response->withCookie($this->formatSessionCookie($session->rawToken));
+        }
+
+        return $response;
+    }
 }
