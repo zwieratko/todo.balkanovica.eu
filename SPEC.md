@@ -139,13 +139,13 @@ Zistenia z overení; konkrétne cesty, mená a prístupové údaje nie sú súč
 | Document root | každý adresár v `<doména>/sub/` automaticky vytvorí subdoménu; repozitár sa klonuje do `sub/todo/` a vo WebAdmine (Pokročilá konfigurácia → Web → Služby → upraviť službu → Pokročilé nastavenia → Vlastný koreňový adresár) sa nastaví `/<doména>/sub/todo/public`; zmena sa prejaví za pár minút; žiadny iný adresár v `sub/` nesmie vzniknúť (iný názov by vytvoril ďalšiu subdoménu a mohol vystaviť obsah repozitára); alternatívy (symlink, `.htaccess`) sú len plán B |
 | Cesty | shell a aplikačný server majú rôzne absolútne cesty, preto v kóde iba cesty relatívne k `__DIR__` |
 | PHP-FPM (web) | `open_basedir` je široký, zápis do adresárov aplikácie (napr. `var/`) funguje; `memory_limit` 512M, `max_execution_time` 600; `display_errors=1` a prázdny `error_log` (aplikácia ich nastaví sama) |
-| HTTPS | funguje; „Presmerovať na HTTPS“ je v nastaveniach služby zapnuté; HSTS a hlavičky overiť pri etape 0 |
+| HTTPS | funguje; „Presmerovať na HTTPS“ je v nastaveniach služby zapnuté (overený `301` redirect z HTTP na HTTPS); HSTS sa zapína cez `app.hsts_enabled` v `config/config.php` |
 | HTTP Cache | ukladá na 10 minút do RAM iba statické súbory (`.css`, `.js`, `.jpg`, `.jpeg`, `.png`, `.gif`, `.swf`), PHP a JSON sa necachujú; počas vývoja vypnúť, neskôr voliteľne zapnúť (statické súbory verzovať názvom, napr. `app.<hash>.js`, nie query stringom, a počítať s oneskorením aktualizácie `sw.js`) |
 | Databáza z webu | PostgreSQL 18.7, UTF8, `en_US.utf8`; funguje `localhost` aj verejný názov DB servera z WebAdminu, v oboch prípadoch **bez SSL** (`sslmode=verify-full` zlyhá s „server does not support SSL“); používateľ môže vytvárať objekty v schéme `public` |
-| Databáza zo shellu/cronu | neoverené: použiť verejný názov DB servera so `sslmode=verify-full` a `sslrootcert=/etc/ssl/certs/ca-certificates.crt` (overí sa pri prvom `bin/migrate.php`); ak nepôjde, migrácie spúšťať zo správcovho zariadenia |
+| Databáza zo shellu/cronu | overené v Etape 0: verejný názov DB servera so `sslmode=verify-full` a `sslrootcert=/etc/ssl/certs/ca-certificates.crt` funguje priamo z hostingu (`bin/migrate.php` a `bin/deploy.sh` prešli) |
 | `pg_dump` na serveri | verzia 14, na PG18 nepoužiteľný |
 | Cron | nastavuje sa cez admin rozhranie Websupportu; v príkazoch používať `/usr/bin/php8.6` |
-| `.htaccess` | rewrite a `mod_headers` neoverené (test: dočasný `Header set X-Test 1` a `curl -I`) |
+| `.htaccess` | overené v Etape 0: `mod_rewrite` aj `mod_headers` fungujú; na PHP odpovediach pridáva hlavičky PHP, preto `.htaccess` obmedzuje `mod_headers` len na statické súbory |
 
 ### Konfigurácia pripojenia k DB
 

@@ -13,6 +13,8 @@ Options -Indexes
 
 <IfModule mod_headers.c>
     Header unset X-Powered-By
-    Header setifempty X-Content-Type-Options "nosniff"
-    Header setifempty Referrer-Policy "same-origin"
+    <FilesMatch "\.(css|js|svg|png|ico|webp|json|webmanifest)$">
+        Header setifempty X-Content-Type-Options "nosniff"
+        Header setifempty Referrer-Policy "same-origin"
+    </FilesMatch>
 </IfModule>
