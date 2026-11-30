@@ -1,0 +1,2 @@
+<php>
+  echo "Ahoj svet!";
