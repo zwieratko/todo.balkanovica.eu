@@ -77,3 +77,56 @@ export const authApi = {
   logout: () => apiRequest('/api/logout', { method: 'POST', body: {} }),
   logoutAll: () => apiRequest('/api/logout-all', { method: 'POST', body: {} }),
 };
+
+export const listsApi = {
+  getAll: () => apiRequest('/api/lists'),
+  create: (name) => apiRequest('/api/lists', { method: 'POST', body: { name } }),
+  update: (id, payload) => apiRequest(`/api/lists/${id}`, { method: 'PATCH', body: payload }),
+  remove: (id) => apiRequest(`/api/lists/${id}`, { method: 'DELETE' }),
+  restore: (id) => apiRequest(`/api/lists/${id}/restore`, { method: 'POST', body: {} }),
+};
+
+export const tasksApi = {
+  getForList: (listId) => apiRequest(`/api/lists/${listId}/tasks`),
+  create: (listId, payload) => apiRequest(`/api/lists/${listId}/tasks`, { method: 'POST', body: payload }),
+  update: (id, payload) => apiRequest(`/api/tasks/${id}`, { method: 'PATCH', body: payload }),
+  remove: (id) => apiRequest(`/api/tasks/${id}`, { method: 'DELETE' }),
+  restore: (id) => apiRequest(`/api/tasks/${id}/restore`, { method: 'POST', body: {} }),
+};
+
+export async function downloadExport() {
+  let response;
+  try {
+    response = await fetch('/api/export', {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+    });
+  } catch {
+    throw new ApiError(0, 'network_error', SK.networkError);
+  }
+
+  if (!response.ok) {
+    let data = null;
+    try {
+      data = await response.json();
+    } catch {
+      data = null;
+    }
+    throw new ApiError(response.status, data?.error?.code || 'http_error', data?.error?.message || SK.exportFailed);
+  }
+
+  const blob = await response.blob();
+  const disposition = response.headers.get('content-disposition') || '';
+  const nameMatch = /filename="([^"]+)"/.exec(disposition);
+  const filename = nameMatch ? nameMatch[1] : `todo-export-${new Date().toISOString().slice(0, 10)}.json`;
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
