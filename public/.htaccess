@@ -1,0 +1,18 @@
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Block dotfiles and hidden directories with 404
+    RewriteRule (^|/)\. - [R=404,L]
+
+    # Route healthcheck and API endpoints to front controller
+    RewriteRule ^healthz/?$ api.php [QSA,L]
+    RewriteRule ^api(/.*)?$ api.php [QSA,L]
+</IfModule>
+
+<IfModule mod_headers.c>
+    Header unset X-Powered-By
+    Header setifempty X-Content-Type-Options "nosniff"
+    Header setifempty Referrer-Policy "same-origin"
+</IfModule>
