@@ -29,12 +29,21 @@ $html = <<<HTML
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>{$title}</title>
     <meta name="description" content="{$description}">
+    <meta name="theme-color" content="#3fb1d1" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="{$title}">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="icon" type="image/svg+xml" href="/assets/icons/icon.svg">
+    <link rel="icon" type="image/png" sizes="192x192" href="/assets/icons/icon-192.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png">
     <link rel="stylesheet" href="/assets/css/app.css">
   </head>
   <body>
     <main id="app">
       <noscript>
-        <section class="shell">
+        <section class="auth-shell">
           <h1>{$heading}</h1>
           <p class="alert alert-error">{$noscript}</p>
         </section>

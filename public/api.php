@@ -18,6 +18,7 @@ use App\RateLimiter;
 use App\Request;
 use App\Response;
 use App\Router;
+use App\ServiceWorkerController;
 use App\TaskController;
 use App\TaskRepository;
 
@@ -36,6 +37,7 @@ try {
 
     $router = new Router();
     $healthController = new HealthController($db);
+    $swController = new ServiceWorkerController();
     $authService = new AuthService($db, $config, RateLimiter::fromConfig($db, $config), $logger);
     $authController = new AuthController($authService);
     $listRepository = new ListRepository($db);
@@ -45,6 +47,7 @@ try {
     $exportController = new ExportController($authService, $taskRepository);
 
     $router->add('GET', '/healthz', static fn (Request $req, array $params): Response => $healthController->check());
+    $router->add('GET', '/sw.js', static fn (Request $req, array $params): Response => $swController->script());
     $router->add('POST', '/api/login', static fn (Request $req, array $params): Response => $authController->login($req));
     $router->add('POST', '/api/logout', static fn (Request $req, array $params): Response => $authController->logout($req));
     $router->add('POST', '/api/logout-all', static fn (Request $req, array $params): Response => $authController->logoutAll($req));
