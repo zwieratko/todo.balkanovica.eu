@@ -63,4 +63,7 @@ export const SK = Object.freeze({
   exportDone: 'Export bol stiahnutý.',
   actionFailed: 'Zmenu sa nepodarilo uložiť.',
   dismiss: 'Zavrieť',
+  skipToContent: 'Preskočiť na úlohy',
+  offlineBanner: 'Ste offline. Zmeny sa uložia až po obnovení pripojenia.',
+  backOnline: 'Pripojenie bolo obnovené.',
 });

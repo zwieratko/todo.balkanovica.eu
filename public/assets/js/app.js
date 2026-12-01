@@ -22,6 +22,7 @@ const state = {
   editingTaskId: null,
   renamingList: false,
   sidebarOpen: false,
+  isOffline: typeof navigator !== 'undefined' && navigator.onLine === false,
   toast: null, // { message, actionLabel, onAction, isError }
   dragState: null, // { type: 'list' | 'task', id: number }
 };
@@ -939,6 +940,7 @@ function buildTaskEditor(task) {
   });
 
   form.append(titleField, noteField, metaGrid, actions);
+  setTimeout(() => titleInput.focus(), 0);
   return form;
 }
 
@@ -1207,6 +1209,7 @@ function ensureAppShell() {
   }
 
   clearNode(root);
+  const skipLink = el('a', { href: '#main-content', className: 'skip-link' }, SK.skipToContent);
   const layout = el('div', { className: 'app-layout' });
   const backdrop = el('div', { className: 'sidebar-backdrop hidden' });
   backdrop.addEventListener('click', () => {
@@ -1219,7 +1222,12 @@ function ensureAppShell() {
     'aria-label': SK.listsHeading,
   });
 
-  const mainPanel = el('section', { className: 'main-panel' });
+  const mainPanel = el('section', { id: 'main-content', className: 'main-panel', tabindex: '-1' });
+  const offlineBanner = el('p', {
+    className: state.isOffline ? 'offline-banner' : 'offline-banner hidden',
+    role: 'status',
+    'aria-live': 'polite',
+  }, SK.offlineBanner);
   const listHeader = el('header', { className: 'list-header' });
 
   // Mounted once so adding tasks never detaches #new-task-input or dismisses the mobile keyboard
@@ -1248,13 +1256,13 @@ function ensureAppShell() {
 
   const tasksSlot = el('div', { className: 'stack' });
 
-  mainPanel.append(listHeader, addForm, tasksSlot);
+  mainPanel.append(offlineBanner, listHeader, addForm, tasksSlot);
   layout.append(backdrop, sidebar, mainPanel);
 
   const toastRegion = el('div', { id: 'toast-region', className: 'toast-region hidden' });
-  root.append(layout, toastRegion);
+  root.append(skipLink, layout, toastRegion);
 
-  appShell = { layout, backdrop, sidebar, listHeader, addForm, addInput, tasksSlot };
+  appShell = { layout, backdrop, sidebar, offlineBanner, listHeader, addForm, addInput, tasksSlot };
   return appShell;
 }
 
@@ -1263,6 +1271,7 @@ function renderApp() {
   const activeList = getActiveList();
 
   shell.backdrop.className = state.sidebarOpen ? 'sidebar-backdrop' : 'sidebar-backdrop hidden';
+  shell.offlineBanner.className = state.isOffline ? 'offline-banner' : 'offline-banner hidden';
   renderSidebarInto(shell.sidebar);
   renderListHeaderInto(shell.listHeader, activeList);
   shell.addForm.className = activeList ? 'add-task-form' : 'add-task-form hidden';
@@ -1333,4 +1342,40 @@ async function bootstrap() {
   }
 }
 
+window.addEventListener('offline', () => {
+  state.isOffline = true;
+  if (state.view === 'app' && appShell) {
+    appShell.offlineBanner.className = 'offline-banner';
+  }
+});
+
+window.addEventListener('online', () => {
+  const wasOffline = state.isOffline;
+  state.isOffline = false;
+  if (state.view === 'app' && appShell) {
+    appShell.offlineBanner.className = 'offline-banner hidden';
+    if (wasOffline) {
+      showToast(SK.backOnline, { duration: 3500 });
+    }
+  }
+});
+
+function registerServiceWorker() {
+  if (!('serviceWorker' in navigator)) {
+    return;
+  }
+  const isSecureContext = window.location.protocol === 'https:'
+    || window.location.hostname === 'localhost'
+    || window.location.hostname === '127.0.0.1';
+  if (!isSecureContext) {
+    return;
+  }
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {
+      // SW registration failure must never block core app functionality
+    });
+  });
+}
+
+registerServiceWorker();
 void bootstrap();
