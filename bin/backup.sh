@@ -26,8 +26,29 @@ for arg in "$@"; do
   esac
 done
 
-PG_DUMP_BIN="${PG_DUMP_BIN:-$(command -v pg_dump || true)}"
-PG_RESTORE_BIN="${PG_RESTORE_BIN:-$(command -v pg_restore || true)}"
+find_pg_bin() {
+  local name="$1"
+  local found
+  found="$(command -v "$name" || true)"
+  if [ -n "$found" ]; then
+    printf '%s\n' "$found"
+    return
+  fi
+  for candidate in \
+    "/opt/homebrew/opt/libpq/bin/$name" \
+    "/usr/local/opt/libpq/bin/$name" \
+    "/opt/homebrew/opt/postgresql@18/bin/$name" \
+    "/usr/local/opt/postgresql@18/bin/$name"
+  do
+    if [ -x "$candidate" ]; then
+      printf '%s\n' "$candidate"
+      return
+    fi
+  done
+}
+
+PG_DUMP_BIN="${PG_DUMP_BIN:-$(find_pg_bin pg_dump)}"
+PG_RESTORE_BIN="${PG_RESTORE_BIN:-$(find_pg_bin pg_restore)}"
 
 if [ -z "$PG_DUMP_BIN" ] || [ -z "$PG_RESTORE_BIN" ]; then
   echo "CHYBA [backup]: Vyžaduje sa pg_dump a pg_restore (PostgreSQL klient verzie 18+)." >&2
