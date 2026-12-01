@@ -72,8 +72,9 @@ cd ~/<doména>/sub/todo
 ### Funkcie a API prehľad
 
 - **Zoznamy:** vytvorenie, premenovanie, zmena poradia (drag & drop aj tlačidlá `↑`/`↓`), zmazanie s vrátením („Späť“).
-- **Položky:** rýchle pridanie (`Enter`, klávesová skratka `n`), odškrtnutie s vrátením („Späť“), skrytie/zobrazenie sekcie *Hotové*, poznámka, termín (dnes/zajtra/včera podľa lokálneho dňa), presun medzi zoznamami, zmena poradia.
-- **Export:** tlačidlo **Export JSON** v bočnom paneli stiahne `GET /api/export` so všetkými zoznamami a položkami prihláseného používateľa.
+- **Položky:** rýchle pridanie (`Enter`, klávesová skratka `n`, automatické udržanie fokusu aj na mobile), odškrtnutie s vrátením („Späť“), zbaliteľná sekcia *Hotové*, poznámka, termín (dnes/zajtra/včera podľa lokálneho dňa), presun medzi zoznamami, zmena poradia.
+- **PWA:** inštalovateľná na plochu (`manifest.json`, ikony 180/192/512/maskable, service worker `/sw.js` iba pre statické súbory s automatickou verziou cache pri každom `bin/deploy.sh`, bez cachovania dát `/api/*`).
+- **Export a zálohy:** tlačidlo **Export JSON** (`GET /api/export`) + CLI zálohovací skript `bin/backup.sh` (PostgreSQL 18+, rotácia 14 denných + 8 týždenných záloh) a monitorovací skript `bin/check-health.sh`.
 
 ### Správa používateľov a reset hesla
 

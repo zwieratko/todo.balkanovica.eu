@@ -72,14 +72,13 @@ sslmode=verify-full
 sslrootcert=system
 ```
 
-Vytvorenie zálohy:
+Vytvorenie zálohy cez skript `bin/backup.sh` (overí verziu `pg_dump` ≥ 18, overí archív cez `pg_restore --list` a automaticky rotuje 14 denných + 8 týždenných záloh):
 
 ```bash
-mkdir -p ~/todo-backups
-pg_dump -Fc -f ~/todo-backups/todo-$(date -u +%Y%m%dT%H%M%SZ).dump service=todo-prod
+./bin/backup.sh --service=todo-prod --dir="$HOME/todo-backups"
 ```
 
-Odporúčaná rotácia: 14 denných + 8 týždenných záloh.
+Zálohy sa ukladajú s právami `600` do `~/todo-backups/daily/` a `~/todo-backups/weekly/`.
 
 Ako druhú zálohu používateľských dát možno kedykoľvek v aplikácii použiť tlačidlo **Export JSON** (`GET /api/export`), ktoré stiahne všetky aktívne zoznamy, položky aj obsah koša prihláseného používateľa.
 
@@ -89,12 +88,13 @@ Obnovu najprv vždy otestuj do novej/prázdnej lokálnej databázy:
 
 ```bash
 createdb todo_restore_test
-pg_restore --clean --if-exists --no-owner --no-privileges -d todo_restore_test ~/todo-backups/todo-YYYYMMDDTHHMMSSZ.dump
+pg_restore --clean --if-exists --no-owner --no-privileges -d todo_restore_test ~/todo-backups/daily/todo-YYYYMMDDTHHMMSSZ.dump
 psql -d todo_restore_test -c "SELECT version, applied_at FROM schema_migrations ORDER BY version;"
 psql -d todo_restore_test -c "SELECT count(*) FROM users; SELECT count(*) FROM lists; SELECT count(*) FROM tasks;"
 ```
 
 Po overení v testovacej databáze možno rovnaký príkaz `pg_restore` použiť proti cieľovej databáze (s vhodným `service=`).
+*(Postup `pg_dump -Fc` → `pg_restore` do čistej databázy bol lokálne overený proti PostgreSQL 18.)*
 
 ## 5. Správa účtov, reset hesla a údržba (cron)
 
@@ -118,7 +118,20 @@ Pravidelná údržba databázy cez cron (odporúčané raz denne, napr. o 03:30)
 
 Skript vymaže expirované `sessions`, staré záznamy v `login_attempts` a soft-deleted `lists`/`tasks` staršie ako 30 dní (`security.purge_retention_days`).
 
-## 6. Logy a riešenie problémov
+## 6. Monitoring a PWA
+
+Kontrolu dostupnosti (`/healthz` + platnosť TLS certifikátu min. 14 dní dopredu) možno spúšťať z externého stroja alebo monitorovacej služby:
+
+```bash
+./bin/check-health.sh https://todo.example.org/healthz 14
+```
+
+**PWA a Service Worker:**
+- Manifest je na `/manifest.json`, ikony v `/assets/icons/` (`180`, `192`, `512`, `maskable`).
+- Service Worker na `/sw.js` cachuje **iba statické súbory** (`/assets/*`, `/manifest.json`) a pri každom `./bin/deploy.sh` sa automaticky zmení názov jeho cache podľa `var/cache-version`. Aplikačné dáta (`/api/*`, `/healthz`, HTML) sa nikdy necachujú.
+- Na iPhone (Safari): Zdieľať → **Pridať na plochu**. Na Androide (Chrome) a desktope: **Nainštalovať aplikáciu**.
+
+## 7. Logy a riešenie problémov
 
 - Aplikačné a PHP chyby sa zapisujú do `var/log/app-YYYY-MM-DD.log` a `var/log/php-error.log` (nikdy sa nevypisujú používateľovi do prehliadača).
 - Staršie logy sa automaticky rotujú (predvolene 14 dní).
