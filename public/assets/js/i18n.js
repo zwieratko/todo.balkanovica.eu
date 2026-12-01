@@ -66,4 +66,6 @@ export const SK = Object.freeze({
   skipToContent: 'Preskočiť na úlohy',
   offlineBanner: 'Ste offline. Zmeny sa uložia až po obnovení pripojenia.',
   backOnline: 'Pripojenie bolo obnovené.',
+  refresh: 'Obnoviť',
+  refreshing: 'Obnovujem…',
 });

@@ -7,6 +7,12 @@ const root = document.getElementById('app');
 let tempIdCounter = 0;
 let toastTimer = null;
 let appShell = null;
+let pendingMutations = 0;
+let syncGeneration = 0;
+let lastSyncedAt = 0;
+let activeRefreshPromise = null;
+
+const AUTO_REFRESH_MIN_INTERVAL_MS = 3000;
 
 const state = {
   view: 'loading', // 'loading' | 'login' | 'error' | 'app'
@@ -17,6 +23,7 @@ const state = {
   activeListId: null,
   tasksByList: new Map(),
   loadingTasks: false,
+  manualRefreshing: false,
   tasksError: null,
   showCompleted: true,
   editingTaskId: null,
@@ -26,6 +33,16 @@ const state = {
   toast: null, // { message, actionLabel, onAction, isError }
   dragState: null, // { type: 'list' | 'task', id: number }
 };
+
+function beginMutation() {
+  pendingMutations += 1;
+  syncGeneration += 1;
+}
+
+function endMutation() {
+  pendingMutations = Math.max(0, pendingMutations - 1);
+  syncGeneration += 1;
+}
 
 function el(tag, attrs = {}, text = null) {
   const node = document.createElement(tag);
@@ -166,6 +183,126 @@ function renderToastOnly() {
   existing.append(box);
 }
 
+async function fetchTasksForListSilently(listId) {
+  if (state.isOffline || pendingMutations > 0) {
+    return;
+  }
+
+  const startGen = syncGeneration;
+  try {
+    const data = await tasksApi.getForList(listId);
+    if (syncGeneration !== startGen || pendingMutations > 0 || state.view !== 'app') {
+      return;
+    }
+    if (!state.lists.some((item) => item.id === listId)) {
+      return;
+    }
+    state.tasksByList.set(listId, Array.isArray(data.tasks) ? data.tasks : []);
+    syncListCounts(listId);
+    lastSyncedAt = Date.now();
+    if (state.activeListId === listId) {
+      state.tasksError = null;
+      render();
+    }
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 401) {
+      handleApiFailure(err);
+    }
+  }
+}
+
+async function refreshActiveData({ silent = true, minIntervalMs = AUTO_REFRESH_MIN_INTERVAL_MS } = {}) {
+  if (state.view !== 'app' || state.isOffline) {
+    return;
+  }
+  if (silent) {
+    const typingListName = Boolean(document.activeElement?.closest?.('.add-list-form'));
+    if (state.editingTaskId !== null || state.renamingList || typingListName || pendingMutations > 0) {
+      return;
+    }
+    if (Date.now() - lastSyncedAt < minIntervalMs) {
+      return;
+    }
+  }
+
+  if (activeRefreshPromise) {
+    return activeRefreshPromise;
+  }
+
+  const startGen = syncGeneration;
+  if (!silent) {
+    state.manualRefreshing = true;
+    render();
+  }
+
+  activeRefreshPromise = (async () => {
+    try {
+      const listsData = await listsApi.getAll();
+      const freshLists = Array.isArray(listsData.lists) ? listsData.lists : [];
+
+      if (silent && (syncGeneration !== startGen || pendingMutations > 0 || state.view !== 'app')) {
+        return;
+      }
+
+      const previousActiveId = state.activeListId;
+      let targetListId = null;
+      if (previousActiveId !== null && freshLists.some((l) => l.id === previousActiveId)) {
+        targetListId = previousActiveId;
+      } else if (freshLists.length > 0) {
+        targetListId = freshLists[0].id;
+      }
+
+      let freshTasks = null;
+      if (targetListId !== null) {
+        const tasksData = await tasksApi.getForList(targetListId);
+        freshTasks = Array.isArray(tasksData.tasks) ? tasksData.tasks : [];
+      }
+
+      if (silent && (syncGeneration !== startGen || pendingMutations > 0 || state.view !== 'app')) {
+        return;
+      }
+
+      // Drop cached tasks for lists that no longer exist on the server
+      const validIds = new Set(freshLists.map((l) => l.id));
+      for (const cachedId of Array.from(state.tasksByList.keys())) {
+        if (!validIds.has(cachedId)) {
+          state.tasksByList.delete(cachedId);
+        }
+      }
+
+      state.lists = freshLists;
+      if (state.activeListId !== targetListId) {
+        state.activeListId = targetListId;
+        state.editingTaskId = null;
+        state.renamingList = false;
+      }
+      if (targetListId !== null && freshTasks !== null) {
+        state.tasksByList.set(targetListId, freshTasks);
+        syncListCounts(targetListId);
+      }
+
+      state.tasksError = null;
+      lastSyncedAt = Date.now();
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        handleApiFailure(err);
+        return;
+      }
+      if (!silent) {
+        handleApiFailure(err, () => refreshActiveData({ silent: false, minIntervalMs: 0 }));
+      }
+    } finally {
+      activeRefreshPromise = null;
+      state.manualRefreshing = false;
+      if (state.view === 'app') {
+        render();
+      }
+    }
+  })();
+
+  return activeRefreshPromise;
+}
+
 async function selectList(listId, { forceReload = false } = {}) {
   const listChanged = state.activeListId !== listId;
   state.activeListId = listId;
@@ -185,16 +322,22 @@ async function selectList(listId, { forceReload = false } = {}) {
 
   if (!forceReload && state.tasksByList.has(listId)) {
     render();
+    // Stale-while-revalidate: immediately show cached items, then silently sync latest from server
+    void fetchTasksForListSilently(listId);
     return;
   }
 
   state.loadingTasks = true;
   render();
 
+  const startGen = syncGeneration;
   try {
     const data = await tasksApi.getForList(listId);
-    state.tasksByList.set(listId, Array.isArray(data.tasks) ? data.tasks : []);
-    syncListCounts(listId);
+    if (syncGeneration === startGen || forceReload) {
+      state.tasksByList.set(listId, Array.isArray(data.tasks) ? data.tasks : []);
+      syncListCounts(listId);
+      lastSyncedAt = Date.now();
+    }
     state.loadingTasks = false;
     state.tasksError = null;
     render();
@@ -215,6 +358,7 @@ async function loadInitialAppData() {
     state.lists = Array.isArray(data.lists) ? data.lists : [];
     state.tasksByList.clear();
     state.view = 'app';
+    lastSyncedAt = Date.now();
 
     if (state.lists.length > 0) {
       await selectList(state.lists[0].id, { forceReload: true });
@@ -239,14 +383,18 @@ async function createList(name) {
     return;
   }
 
+  beginMutation();
   try {
     const data = await listsApi.create(trimmed);
     const created = data.list;
     state.lists.push(created);
     state.tasksByList.set(created.id, []);
+    lastSyncedAt = Date.now();
     await selectList(created.id);
   } catch (err) {
     handleApiFailure(err, () => createList(trimmed));
+  } finally {
+    endMutation();
   }
 }
 
@@ -262,16 +410,20 @@ async function renameActiveList(newName) {
   const oldName = list.name;
   list.name = trimmed;
   state.renamingList = false;
+  beginMutation();
   render();
 
   try {
     const data = await listsApi.update(list.id, { name: trimmed });
     Object.assign(list, data.list);
+    lastSyncedAt = Date.now();
     render();
   } catch (err) {
     list.name = oldName;
     render();
     handleApiFailure(err, () => renameActiveList(trimmed));
+  } finally {
+    endMutation();
   }
 }
 
@@ -292,6 +444,7 @@ async function deleteActiveList() {
 
   const nextList = state.lists[deletedIndex] || state.lists[deletedIndex - 1] || null;
   state.activeListId = nextList ? nextList.id : null;
+  beginMutation();
   render();
 
   if (nextList && !state.tasksByList.has(nextList.id)) {
@@ -300,16 +453,21 @@ async function deleteActiveList() {
 
   try {
     await listsApi.remove(removedList.id);
+    lastSyncedAt = Date.now();
     showToast(SK.listDeleted, {
       actionLabel: SK.undo,
       onAction: async () => {
+        beginMutation();
         try {
           const restored = await listsApi.restore(removedList.id);
           const refreshed = await listsApi.getAll();
           state.lists = Array.isArray(refreshed.lists) ? refreshed.lists : [];
+          lastSyncedAt = Date.now();
           await selectList(restored.list.id, { forceReload: true });
         } catch (restoreErr) {
           handleApiFailure(restoreErr);
+        } finally {
+          endMutation();
         }
       },
     });
@@ -321,6 +479,8 @@ async function deleteActiveList() {
     state.activeListId = removedList.id;
     render();
     handleApiFailure(err, () => deleteActiveList());
+  } finally {
+    endMutation();
   }
 }
 
@@ -341,17 +501,21 @@ async function reorderList(listId, targetIndex) {
     payload.after_id = state.lists[targetIndex - 1].id;
   }
 
+  beginMutation();
   render();
 
   try {
     await listsApi.update(listId, payload);
     const refreshed = await listsApi.getAll();
     state.lists = Array.isArray(refreshed.lists) ? refreshed.lists : state.lists;
+    lastSyncedAt = Date.now();
     render();
   } catch (err) {
     state.lists = previousOrder;
     render();
     handleApiFailure(err, () => reorderList(listId, targetIndex));
+  } finally {
+    endMutation();
   }
 }
 
@@ -380,6 +544,7 @@ async function createTask(title) {
   tasks.push(optimistic);
   state.tasksByList.set(listId, tasks);
   syncListCounts(listId);
+  beginMutation();
   render();
 
   try {
@@ -392,6 +557,7 @@ async function createTask(title) {
       currentTasks.push(data.task);
     }
     syncListCounts(listId);
+    lastSyncedAt = Date.now();
     render();
   } catch (err) {
     const currentTasks = state.tasksByList.get(listId) || [];
@@ -402,6 +568,8 @@ async function createTask(title) {
     syncListCounts(listId);
     render();
     handleApiFailure(err, () => createTask(trimmed));
+  } finally {
+    endMutation();
   }
 }
 
@@ -418,12 +586,14 @@ async function toggleTaskDone(taskId, nextDone, { offerUndo = true } = {}) {
   task.done = nextDone;
   task.done_at = nextDone ? new Date().toISOString() : null;
   syncListCounts(listId);
+  beginMutation();
   render();
 
   try {
     const data = await tasksApi.update(taskId, { done: nextDone });
     Object.assign(task, data.task);
     syncListCounts(listId);
+    lastSyncedAt = Date.now();
     render();
 
     if (offerUndo) {
@@ -438,6 +608,8 @@ async function toggleTaskDone(taskId, nextDone, { offerUndo = true } = {}) {
     syncListCounts(listId);
     render();
     handleApiFailure(err, () => toggleTaskDone(taskId, nextDone, { offerUndo }));
+  } finally {
+    endMutation();
   }
 }
 
@@ -460,6 +632,7 @@ async function saveTaskEdits(taskId, payload) {
     Object.assign(tasks[idx], payload);
   }
   state.editingTaskId = null;
+  beginMutation();
   render();
 
   try {
@@ -482,6 +655,7 @@ async function saveTaskEdits(taskId, payload) {
     } else {
       Object.assign(tasks[idx], data.task);
     }
+    lastSyncedAt = Date.now();
     render();
   } catch (err) {
     if (movedBetweenLists) {
@@ -493,6 +667,8 @@ async function saveTaskEdits(taskId, payload) {
     state.editingTaskId = taskId;
     render();
     handleApiFailure(err, () => saveTaskEdits(taskId, payload));
+  } finally {
+    endMutation();
   }
 }
 
@@ -510,18 +686,23 @@ async function deleteTask(taskId) {
     state.editingTaskId = null;
   }
   syncListCounts(listId);
+  beginMutation();
   render();
 
   try {
     await tasksApi.remove(taskId);
+    lastSyncedAt = Date.now();
     showToast(SK.taskDeleted, {
       actionLabel: SK.undo,
       onAction: async () => {
+        beginMutation();
         try {
           await tasksApi.restore(taskId);
           await selectList(listId, { forceReload: true });
         } catch (restoreErr) {
           handleApiFailure(restoreErr);
+        } finally {
+          endMutation();
         }
       },
     });
@@ -530,6 +711,8 @@ async function deleteTask(taskId) {
     syncListCounts(listId);
     render();
     handleApiFailure(err, () => deleteTask(taskId));
+  } finally {
+    endMutation();
   }
 }
 
@@ -556,6 +739,7 @@ async function reorderOpenTask(taskId, targetOpenIndex) {
   }
 
   state.tasksByList.set(listId, [...openTasks, ...doneTasks]);
+  beginMutation();
   render();
 
   try {
@@ -563,11 +747,14 @@ async function reorderOpenTask(taskId, targetOpenIndex) {
     const refreshed = await tasksApi.getForList(listId);
     state.tasksByList.set(listId, Array.isArray(refreshed.tasks) ? refreshed.tasks : []);
     syncListCounts(listId);
+    lastSyncedAt = Date.now();
     render();
   } catch (err) {
     state.tasksByList.set(listId, previousAll);
     render();
     handleApiFailure(err, () => reorderOpenTask(taskId, targetOpenIndex));
+  } finally {
+    endMutation();
   }
 }
 
@@ -1091,7 +1278,22 @@ function renderListHeaderInto(header, activeList) {
   });
   header.append(menuBtn);
 
+  const makeRefreshBtn = () => {
+    const btn = el('button', {
+      type: 'button',
+      className: state.manualRefreshing ? 'btn btn-secondary btn-refresh btn-refresh-busy' : 'btn btn-secondary btn-refresh',
+      'aria-label': state.manualRefreshing ? SK.refreshing : SK.refresh,
+      title: SK.refresh,
+      disabled: state.manualRefreshing,
+    }, '↻');
+    btn.addEventListener('click', () => {
+      void refreshActiveData({ silent: false, minIntervalMs: 0 });
+    });
+    return btn;
+  };
+
   if (!activeList) {
+    header.append(makeRefreshBtn());
     return;
   }
 
@@ -1121,6 +1323,7 @@ function renderListHeaderInto(header, activeList) {
   } else {
     header.append(el('h2', { className: 'list-title' }, activeList.name));
     const listActions = el('div', { className: 'list-header-actions' });
+    const refreshBtn = makeRefreshBtn();
     const renameBtn = el('button', { type: 'button', className: 'btn btn-secondary' }, SK.renameList);
     renameBtn.addEventListener('click', () => {
       state.renamingList = true;
@@ -1130,7 +1333,7 @@ function renderListHeaderInto(header, activeList) {
     deleteBtn.addEventListener('click', () => {
       void deleteActiveList();
     });
-    listActions.append(renameBtn, deleteBtn);
+    listActions.append(refreshBtn, renameBtn, deleteBtn);
     header.append(listActions);
   }
 }
@@ -1357,6 +1560,24 @@ window.addEventListener('online', () => {
     if (wasOffline) {
       showToast(SK.backOnline, { duration: 3500 });
     }
+    void refreshActiveData({ silent: true, minIntervalMs: 0 });
+  }
+});
+
+// Automatically sync latest lists & tasks when returning to the app (essential for iOS standalone PWA)
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    void refreshActiveData({ silent: true });
+  }
+});
+
+window.addEventListener('focus', () => {
+  void refreshActiveData({ silent: true });
+});
+
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) {
+    void refreshActiveData({ silent: true, minIntervalMs: 0 });
   }
 });
 

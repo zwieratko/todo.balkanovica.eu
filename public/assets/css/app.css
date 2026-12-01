@@ -578,6 +578,15 @@ textarea {
   font-weight: 500;
 }
 
+.btn-refresh {
+  min-width: 44px;
+  padding: 0.55rem 0.7rem;
+}
+
+.btn-refresh-busy {
+  opacity: 0.75;
+}
+
 .btn-secondary {
   background: var(--bg);
   color: var(--fg);
