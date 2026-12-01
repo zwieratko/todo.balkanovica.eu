@@ -11,9 +11,9 @@ final class I18n
 {
     /** @var array<string, string> */
     private const array MESSAGES = [
-        'app.title' => 'Todo',
+        'app.title' => 'TODO',
         'app.description' => 'Jednoduchá webová TODO aplikácia.',
-        'app.heading' => 'Todo',
+        'app.heading' => 'TODO',
         'app.preparing' => 'Aplikácia je nasadená a pripravuje sa.',
         'app.noscript' => 'Pre fungovanie aplikácie je potrebné povoliť JavaScript.',
         'error.not_found' => 'Požadovaný zdroj sa nenašiel.',

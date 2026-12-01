@@ -6,6 +6,7 @@ const root = document.getElementById('app');
 
 let tempIdCounter = 0;
 let toastTimer = null;
+let appShell = null;
 
 const state = {
   view: 'loading', // 'loading' | 'login' | 'error' | 'app'
@@ -17,7 +18,7 @@ const state = {
   tasksByList: new Map(),
   loadingTasks: false,
   tasksError: null,
-  showCompleted: false,
+  showCompleted: true,
   editingTaskId: null,
   renamingList: false,
   sidebarOpen: false,
@@ -165,11 +166,16 @@ function renderToastOnly() {
 }
 
 async function selectList(listId, { forceReload = false } = {}) {
+  const listChanged = state.activeListId !== listId;
   state.activeListId = listId;
   state.editingTaskId = null;
   state.renamingList = false;
   state.sidebarOpen = false;
   state.tasksError = null;
+
+  if (listChanged && appShell) {
+    appShell.addInput.value = '';
+  }
 
   if (listId === null) {
     render();
@@ -689,11 +695,9 @@ function renderLogin() {
   userInput.focus();
 }
 
-function buildSidebar() {
-  const sidebar = el('aside', {
-    className: state.sidebarOpen ? 'sidebar sidebar-open' : 'sidebar',
-    'aria-label': SK.listsHeading,
-  });
+function renderSidebarInto(sidebar) {
+  sidebar.className = state.sidebarOpen ? 'sidebar sidebar-open' : 'sidebar';
+  clearNode(sidebar);
 
   const top = el('div', { className: 'sidebar-header' });
   top.append(el('h1', { className: 'brand' }, SK.appTitle));
@@ -837,8 +841,6 @@ function buildSidebar() {
 
   footer.append(exportBtn, logoutRow);
   sidebar.append(footer);
-
-  return sidebar;
 }
 
 function buildTaskEditor(task) {
@@ -1069,12 +1071,12 @@ function buildTaskRow(task, openIndex, totalOpen) {
   return li;
 }
 
-function buildMainPanel() {
-  const panel = el('section', { className: 'main-panel' });
-  const activeList = getActiveList();
+function renderListHeaderInto(header, activeList) {
+  if (state.renamingList && document.activeElement?.id === 'rename-list-input') {
+    return;
+  }
 
-  // Top bar (mobile menu toggle + active list header + actions)
-  const header = el('header', { className: 'list-header' });
+  clearNode(header);
   const menuBtn = el('button', {
     type: 'button',
     className: 'btn btn-secondary mobile-only',
@@ -1088,16 +1090,13 @@ function buildMainPanel() {
   header.append(menuBtn);
 
   if (!activeList) {
-    panel.append(header);
-    const empty = el('div', { className: 'empty-state stack-sm' });
-    empty.append(el('h2', {}, SK.noListsTitle), el('p', { className: 'status-text' }, SK.noListsHint));
-    panel.append(empty);
-    return panel;
+    return;
   }
 
   if (state.renamingList) {
     const renameForm = el('form', { className: 'rename-form' });
     const renameInput = el('input', {
+      id: 'rename-list-input',
       type: 'text',
       value: activeList.name,
       maxlength: '100',
@@ -1132,36 +1131,21 @@ function buildMainPanel() {
     listActions.append(renameBtn, deleteBtn);
     header.append(listActions);
   }
+}
 
-  panel.append(header);
+function renderTasksInto(container, activeList) {
+  clearNode(container);
 
-  // Quick-add task form
-  const addForm = el('form', { className: 'add-task-form' });
-  const addInput = el('input', {
-    id: 'new-task-input',
-    type: 'text',
-    placeholder: SK.newTaskPlaceholder,
-    'aria-label': SK.addTask,
-    maxlength: '300',
-  });
-  const addBtn = el('button', { type: 'submit', className: 'btn btn-primary' }, SK.addTask);
-  addForm.addEventListener('submit', (event) => {
-    event.preventDefault();
-    const title = addInput.value.trim();
-    if (!title) {
-      return;
-    }
-    addInput.value = '';
-    void createTask(title);
-    addInput.focus();
-  });
-  addForm.append(addInput, addBtn);
-  panel.append(addForm);
+  if (!activeList) {
+    const empty = el('div', { className: 'empty-state stack-sm' });
+    empty.append(el('h2', {}, SK.noListsTitle), el('p', { className: 'status-text' }, SK.noListsHint));
+    container.append(empty);
+    return;
+  }
 
-  // Task list content
   if (state.loadingTasks) {
-    panel.append(el('p', { className: 'status-text loading-pad', 'aria-busy': 'true' }, SK.loadingTasks));
-    return panel;
+    container.append(el('p', { className: 'status-text loading-pad', 'aria-busy': 'true' }, SK.loadingTasks));
+    return;
   }
 
   if (state.tasksError) {
@@ -1171,8 +1155,8 @@ function buildMainPanel() {
       void selectList(activeList.id, { forceReload: true });
     });
     errBox.append(el('p', { className: 'alert alert-error' }, state.tasksError), retryBtn);
-    panel.append(errBox);
-    return panel;
+    container.append(errBox);
+    return;
   }
 
   const tasks = getActiveTasks();
@@ -1180,8 +1164,8 @@ function buildMainPanel() {
   const doneTasks = tasks.filter((t) => t.done);
 
   if (tasks.length === 0) {
-    panel.append(el('p', { className: 'empty-tasks status-text' }, SK.emptyTasks));
-    return panel;
+    container.append(el('p', { className: 'empty-tasks status-text' }, SK.emptyTasks));
+    return;
   }
 
   if (openTasks.length > 0) {
@@ -1189,7 +1173,7 @@ function buildMainPanel() {
     openTasks.forEach((task, idx) => {
       openUl.append(buildTaskRow(task, idx, openTasks.length));
     });
-    panel.append(openUl);
+    container.append(openUl);
   }
 
   if (doneTasks.length > 0) {
@@ -1213,41 +1197,93 @@ function buildMainPanel() {
       completedSection.append(doneUl);
     }
 
-    panel.append(completedSection);
+    container.append(completedSection);
+  }
+}
+
+function ensureAppShell() {
+  if (appShell && appShell.layout.isConnected) {
+    return appShell;
   }
 
-  return panel;
+  clearNode(root);
+  const layout = el('div', { className: 'app-layout' });
+  const backdrop = el('div', { className: 'sidebar-backdrop hidden' });
+  backdrop.addEventListener('click', () => {
+    state.sidebarOpen = false;
+    render();
+  });
+
+  const sidebar = el('aside', {
+    className: 'sidebar',
+    'aria-label': SK.listsHeading,
+  });
+
+  const mainPanel = el('section', { className: 'main-panel' });
+  const listHeader = el('header', { className: 'list-header' });
+
+  // Mounted once so adding tasks never detaches #new-task-input or dismisses the mobile keyboard
+  const addForm = el('form', { className: 'add-task-form' });
+  const addInput = el('input', {
+    id: 'new-task-input',
+    type: 'text',
+    placeholder: SK.newTaskPlaceholder,
+    'aria-label': SK.addTask,
+    enterkeyhint: 'done',
+    maxlength: '300',
+  });
+  const addBtn = el('button', { type: 'submit', className: 'btn btn-primary' }, SK.addTask);
+  addForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const title = addInput.value.trim();
+    if (!title) {
+      addInput.focus({ preventScroll: true });
+      return;
+    }
+    addInput.value = '';
+    addInput.focus({ preventScroll: true });
+    void createTask(title);
+  });
+  addForm.append(addInput, addBtn);
+
+  const tasksSlot = el('div', { className: 'stack' });
+
+  mainPanel.append(listHeader, addForm, tasksSlot);
+  layout.append(backdrop, sidebar, mainPanel);
+
+  const toastRegion = el('div', { id: 'toast-region', className: 'toast-region hidden' });
+  root.append(layout, toastRegion);
+
+  appShell = { layout, backdrop, sidebar, listHeader, addForm, addInput, tasksSlot };
+  return appShell;
 }
 
 function renderApp() {
-  const layout = el('div', { className: 'app-layout' });
-  if (state.sidebarOpen) {
-    const backdrop = el('div', { className: 'sidebar-backdrop' });
-    backdrop.addEventListener('click', () => {
-      state.sidebarOpen = false;
-      render();
-    });
-    layout.append(backdrop);
-  }
+  const shell = ensureAppShell();
+  const activeList = getActiveList();
 
-  layout.append(buildSidebar(), buildMainPanel());
-  root.append(layout);
-
-  const toastRegion = el('div', { id: 'toast-region', className: 'toast-region hidden' });
-  root.append(toastRegion);
+  shell.backdrop.className = state.sidebarOpen ? 'sidebar-backdrop' : 'sidebar-backdrop hidden';
+  renderSidebarInto(shell.sidebar);
+  renderListHeaderInto(shell.listHeader, activeList);
+  shell.addForm.className = activeList ? 'add-task-form' : 'add-task-form hidden';
+  renderTasksInto(shell.tasksSlot, activeList);
   renderToastOnly();
 }
 
 function render() {
+  if (state.view === 'app') {
+    renderApp();
+    return;
+  }
+
+  appShell = null;
   clearNode(root);
   if (state.view === 'loading') {
     renderLoading();
   } else if (state.view === 'error') {
     renderConnectionError();
-  } else if (state.view === 'login') {
-    renderLogin();
   } else {
-    renderApp();
+    renderLogin();
   }
 }
 

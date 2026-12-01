@@ -1,5 +1,5 @@
 export const SK = Object.freeze({
-  appTitle: 'Todo',
+  appTitle: 'TODO',
   loading: 'Načítavam…',
   loginHeading: 'Prihlásenie',
   usernameLabel: 'Používateľské meno',
