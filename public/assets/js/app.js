@@ -1,5 +1,5 @@
 import { SK } from './i18n.js';
-import { ApiError, authApi, clearCsrfToken, downloadExport, listsApi, tasksApi } from './api.js';
+import { ApiError, authApi, clearCsrfToken, downloadExport, listsApi, onServerVersion, tasksApi } from './api.js';
 import { formatDueDate, localDateIso } from './dates.js';
 
 const root = document.getElementById('app');
@@ -11,14 +11,20 @@ let pendingMutations = 0;
 let syncGeneration = 0;
 let lastSyncedAt = 0;
 let activeRefreshPromise = null;
+let swRegistration = null;
+let lastSwCheckAt = 0;
 
 const AUTO_REFRESH_MIN_INTERVAL_MS = 3000;
+const SW_CHECK_MIN_INTERVAL_MS = 60000;
 
 const state = {
   view: 'loading', // 'loading' | 'login' | 'error' | 'app'
   errorMessage: null,
   loginNotice: null,
   user: null,
+  appVersion: null,
+  latestAppVersion: null,
+  updateAvailable: false,
   lists: [],
   activeListId: null,
   tasksByList: new Map(),
@@ -211,6 +217,71 @@ async function fetchTasksForListSilently(listId) {
   }
 }
 
+function notifyUpdateAvailable() {
+  const alreadyFlagged = state.updateAvailable;
+  state.updateAvailable = true;
+  if (state.view === 'app') {
+    if (!alreadyFlagged) {
+      render();
+    }
+    showToast(SK.updateAvailable, {
+      actionLabel: SK.updateNow,
+      onAction: () => applyAppUpdate(),
+      duration: 0,
+    });
+  }
+}
+
+function checkForSwUpdate(force = false) {
+  if (!swRegistration || state.isOffline) {
+    return;
+  }
+  const now = Date.now();
+  if (!force && now - lastSwCheckAt < SW_CHECK_MIN_INTERVAL_MS) {
+    return;
+  }
+  lastSwCheckAt = now;
+  swRegistration.update().catch(() => {
+    // Non-fatal; retry on next resume
+  });
+}
+
+async function applyAppUpdate() {
+  if (swRegistration) {
+    try {
+      await swRegistration.update();
+      const pending = swRegistration.installing || swRegistration.waiting;
+      if (pending) {
+        await new Promise((resolve) => {
+          const timer = setTimeout(resolve, 2500);
+          pending.addEventListener('statechange', () => {
+            if (pending.state === 'activated' || pending.state === 'redundant') {
+              clearTimeout(timer);
+              resolve();
+            }
+          });
+        });
+      }
+    } catch {
+      // Proceed with reload even if SW update check fails
+    }
+  }
+  window.location.reload();
+}
+
+onServerVersion((version) => {
+  if (!state.appVersion) {
+    state.appVersion = version;
+    state.latestAppVersion = version;
+    return;
+  }
+  if (version !== state.appVersion) {
+    state.latestAppVersion = version;
+    checkForSwUpdate(true);
+    notifyUpdateAvailable();
+  }
+});
+
 async function refreshActiveData({ silent = true, minIntervalMs = AUTO_REFRESH_MIN_INTERVAL_MS } = {}) {
   if (state.view !== 'app' || state.isOffline) {
     return;
@@ -224,6 +295,8 @@ async function refreshActiveData({ silent = true, minIntervalMs = AUTO_REFRESH_M
       return;
     }
   }
+
+  checkForSwUpdate(!silent);
 
   if (activeRefreshPromise) {
     return activeRefreshPromise;
@@ -1028,6 +1101,26 @@ function renderSidebarInto(sidebar) {
   logoutRow.append(logoutBtn, logoutAllBtn);
 
   footer.append(exportBtn, logoutRow);
+
+  if (state.updateAvailable) {
+    const updateBtn = el('button', {
+      type: 'button',
+      className: 'btn btn-primary btn-full',
+      title: state.latestAppVersion ? `${SK.versionLabel}: ${state.latestAppVersion}` : null,
+    }, SK.updateNow);
+    updateBtn.addEventListener('click', () => {
+      void applyAppUpdate();
+    });
+    footer.append(updateBtn);
+  }
+
+  if (state.appVersion) {
+    footer.append(el('p', {
+      className: 'version-label',
+      title: `${SK.versionLabel}: ${state.appVersion}`,
+    }, `${SK.versionLabel}: ${state.appVersion}`));
+  }
+
   sidebar.append(footer);
 }
 
@@ -1591,10 +1684,23 @@ function registerServiceWorker() {
   if (!isSecureContext) {
     return;
   }
+
+  const hadInitialController = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadInitialController) {
+      notifyUpdateAvailable();
+    }
+  });
+
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {
-      // SW registration failure must never block core app functionality
-    });
+    navigator.serviceWorker.register('/sw.js', { scope: '/' })
+      .then((registration) => {
+        swRegistration = registration;
+        lastSwCheckAt = Date.now();
+      })
+      .catch(() => {
+        // SW registration failure must never block core app functionality
+      });
   });
 }
 

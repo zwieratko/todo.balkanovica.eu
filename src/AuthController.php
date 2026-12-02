@@ -46,18 +46,24 @@ final class AuthController
             return Response::error('invalid_credentials', I18n::t('error.invalid_credentials'), 401);
         }
 
+        $version = AppVersion::current();
+
         return Response::json([
             'user' => [
                 'id' => $session->userId,
                 'username' => $session->username,
             ],
             'csrf_token' => $session->csrfToken,
-        ], 200)->withCookie($this->auth->formatSessionCookie($session->rawToken));
+            'app_version' => $version,
+        ], 200)
+            ->withHeader('X-App-Version', $version)
+            ->withCookie($this->auth->formatSessionCookie($session->rawToken));
     }
 
     public function me(Request $request): Response
     {
         $session = $this->auth->requireAuthenticated($request);
+        $version = AppVersion::current();
 
         $response = Response::json([
             'user' => [
@@ -65,13 +71,10 @@ final class AuthController
                 'username' => $session->username,
             ],
             'csrf_token' => $session->csrfToken,
+            'app_version' => $version,
         ], 200);
 
-        if ($session->refreshed) {
-            $response = $response->withCookie($this->auth->formatSessionCookie($session->rawToken));
-        }
-
-        return $response;
+        return $this->auth->attachRefreshedCookie($response, $session);
     }
 
     public function logout(Request $request): Response

@@ -50,6 +50,7 @@ final class PwaTest extends TestCase
             $this->assertContains('no-cache', (string) $res->header('Cache-Control'));
             $this->assertSame('/', $res->header('Service-Worker-Allowed'));
             $this->assertContains('todo-static-abc1234-20261201120000', $res->body());
+            $this->assertContains("cache: 'reload'", $res->body());
             $this->assertContains("url.pathname.startsWith('/assets/')", $res->body());
             $this->assertNotContains('/api/', $res->body());
 

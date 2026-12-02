@@ -246,6 +246,16 @@ body {
   white-space: nowrap;
 }
 
+.version-label {
+  margin: 0;
+  font-size: 0.78rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .footer-logout-row {
   display: flex;
   gap: 0.5rem;

@@ -368,6 +368,7 @@ final class AuthService
 
     public function attachRefreshedCookie(Response $response, AuthenticatedSession $session): Response
     {
+        $response = $response->withHeader('X-App-Version', AppVersion::current());
         if ($session->refreshed) {
             return $response->withCookie($this->formatSessionCookie($session->rawToken));
         }

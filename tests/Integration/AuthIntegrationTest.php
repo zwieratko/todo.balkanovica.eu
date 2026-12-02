@@ -172,6 +172,8 @@ final class AuthIntegrationTest extends TestCase
             $meData = json_decode($me->body(), true, 16, JSON_THROW_ON_ERROR);
             $this->assertSame('alice@example.org', $meData['user']['username']);
             $this->assertSame($csrf, $meData['csrf_token']);
+            $this->assertTrue(is_string($meData['app_version']) && $meData['app_version'] !== '');
+            $this->assertSame($meData['app_version'], $me->header('X-App-Version'));
 
             // Logout without CSRF fails with 403
             $logoutNoCsrf = $router->dispatch(new Request(

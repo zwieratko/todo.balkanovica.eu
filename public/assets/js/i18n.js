@@ -68,4 +68,7 @@ export const SK = Object.freeze({
   backOnline: 'Pripojenie bolo obnovené.',
   refresh: 'Obnoviť',
   refreshing: 'Obnovujem…',
+  versionLabel: 'Verzia',
+  updateAvailable: 'Je dostupná nová verzia aplikácie.',
+  updateNow: 'Aktualizovať',
 });

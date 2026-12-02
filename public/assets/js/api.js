@@ -1,6 +1,7 @@
 import { SK } from './i18n.js';
 
 let csrfToken = null;
+let serverVersionHandler = null;
 
 export function setCsrfToken(token) {
   csrfToken = typeof token === 'string' && token.length > 0 ? token : null;
@@ -8,6 +9,10 @@ export function setCsrfToken(token) {
 
 export function clearCsrfToken() {
   csrfToken = null;
+}
+
+export function onServerVersion(handler) {
+  serverVersionHandler = typeof handler === 'function' ? handler : null;
 }
 
 export class ApiError extends Error {
@@ -66,6 +71,12 @@ export async function apiRequest(path, { method = 'GET', body = undefined } = {}
 
   if (data && typeof data.csrf_token === 'string') {
     setCsrfToken(data.csrf_token);
+  }
+
+  const headerVersion = response.headers.get('x-app-version');
+  const reportedVersion = headerVersion || (data && typeof data.app_version === 'string' ? data.app_version : null);
+  if (reportedVersion && serverVersionHandler) {
+    serverVersionHandler(reportedVersion);
   }
 
   return data;

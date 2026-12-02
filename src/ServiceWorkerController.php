@@ -15,14 +15,7 @@ final class ServiceWorkerController
 
     public function cacheVersion(): string
     {
-        if (is_file($this->cacheVersionPath) && is_readable($this->cacheVersionPath)) {
-            $raw = trim((string) @file_get_contents($this->cacheVersionPath));
-            if ($raw !== '' && preg_match('/^[a-zA-Z0-9._-]{1,64}$/', $raw) === 1) {
-                return $raw;
-            }
-        }
-
-        return 'dev-v1';
+        return AppVersion::current($this->cacheVersionPath);
     }
 
     /**
@@ -54,7 +47,7 @@ const STATIC_ASSETS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(STATIC_ASSETS))
+      .then((cache) => cache.addAll(STATIC_ASSETS.map((url) => new Request(url, { cache: 'reload' }))))
       .then(() => self.skipWaiting())
   );
 });
