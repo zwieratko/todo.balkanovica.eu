@@ -4,7 +4,7 @@ set -euo pipefail
 # PostgreSQL 18+ backup script intended to run on the administrator's machine
 # using ~/.pg_service.conf (never store credentials in this script or repository).
 
-PG_SERVICE="${PG_SERVICE:-todo-prod}"
+PG_SERVICE="${PG_SERVICE:-todo}"
 BACKUP_DIR="${BACKUP_DIR:-$HOME/todo-backups}"
 DAILY_KEEP="${DAILY_KEEP:-14}"
 WEEKLY_KEEP="${WEEKLY_KEEP:-8}"
@@ -16,7 +16,7 @@ for arg in "$@"; do
     --daily-keep=*) DAILY_KEEP="${arg#--daily-keep=}" ;;
     --weekly-keep=*) WEEKLY_KEEP="${arg#--weekly-keep=}" ;;
     -h|--help)
-      echo "Použitie: $0 [--service=todo-prod] [--dir=~/todo-backups] [--daily-keep=14] [--weekly-keep=8]"
+      echo "Použitie: $0 [--service=todo] [--dir=~/todo-backups] [--daily-keep=14] [--weekly-keep=8]"
       exit 0
       ;;
     *)
